@@ -77,21 +77,29 @@ jobs:
           cat << 'EOF' > "$NOTES_FILE"
           ## MirrorStore v1.0.0 — Material You App Store & Split-APK Installer
 
-          Native Kotlin + Jetpack Compose + Material 3 Android client targeting **Android 8.0 (API 26) → Android 16 (API 36)**.
+          Native Kotlin + Jetpack Compose + Material 3 Android client targeting **Android 8.0 (API 26) → Android 16 (API 36)** with a Google Play-style UI, swappable **APKMirror** source, cryptographic **SHA-256 & signing certificate** verification, and a built-in split-APK (`APK` / `APKM` / `XAPK`) `PackageInstaller` session engine.
+
+          ![MirrorStore Device Mockup Showcase](https://github.com/aswew2432/mirror_apk/releases/download/v1.0.0/mockup_showcase.png)
+
+          ### App Screenshots
+
+          | Home & Carousels (Light) | App Detail & Variants | Library & Downloads (Dark) | Grouped Settings (AMOLED) |
+          | :---: | :---: | :---: | :---: |
+          | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.0.0/screenshot_home_light.png) | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.0.0/screenshot_detail_light.png) | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.0.0/screenshot_library_dark.png) | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.0.0/screenshot_settings_amoled.png) |
+
+          ### Downloads
+          - **`MirrorStore-v1.0.0-release.apk`** — R8-minified, resource-shrunk release build
+          - **`MirrorStore-v1.0.0-debug.apk`** — Debuggable build (`com.mirrorstore.app.debug`)
 
           ### Highlights
-          - **Google Play Material You UI**: Dynamic wallpaper themes (Android 12+), 5 custom Material 3 palettes (Android 8–11), AMOLED pure black mode, adaptive tablet `NavigationRail`, and shared-element icon transitions.
+          - **Google Play Material You UI**: Dynamic wallpaper themes (Android 12+), 5 custom Material 3 fallback palettes (Android 8–11), AMOLED pure black mode, adaptive tablet `NavigationRail`, and shared-element icon transitions.
           - **APKMirror Swappable Source**: Respects `robots.txt` + `Crawl-delay`, polite per-host rate limiting, Room + OkHttp caching, version history picker, and automatic CPU ABI / DPI / minSdk variant scoring.
           - **Split-APK & APKM Session Installer**: Streams `.apk`, `.apkm`, and `.xapk` split bundles into Android's `PackageInstaller.Session` with pre-install **SHA-256** and **signing certificate** verification (plus optional Shizuku & Root modes).
-
-          ### Attached Assets
-          - `MirrorStore-v1.0.0-release.apk` — R8-minified, resource-shrunk release build
-          - `MirrorStore-v1.0.0-debug.apk` — Debuggable build
-          - Device showcase mockup & Material 3 Light/Dark/AMOLED screenshots
           EOF
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" dist-apks/*.apk docs/assets/*.png --clobber
+            gh release edit "$TAG_NAME" --notes-file "$NOTES_FILE"
           else
             gh release create "$TAG_NAME" dist-apks/*.apk docs/assets/*.png \
               --target "${GITHUB_SHA}" \
@@ -102,7 +110,6 @@ jobs:
   deploy-pages:
     name: Deploy GitHub Pages Showcase
     needs: build-and-test
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -112,8 +119,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configure Pages
+      - name: Enable & Configure GitHub Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
         continue-on-error: true
 
       - name: Upload Pages artifact
