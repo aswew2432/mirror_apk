@@ -1,0 +1,100 @@
+name: Android CI, Release & Pages
+
+on:
+  push:
+    branches: [ "**" ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-test:
+    name: Build APK & Run Unit Tests (SDK 36)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Run JVM Unit Tests (Parser Fixtures, Variant Selector, ViewModels)
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Assemble Debug & Release APKs
+        run: ./gradlew assembleDebug assembleRelease --stacktrace
+
+      - name: Prepare named APK artifacts
+        run: |
+          mkdir -p dist-apks
+          cp app/build/outputs/apk/debug/*.apk dist-apks/MirrorStore-v1.0.0-debug.apk
+          cp app/build/outputs/apk/release/*.apk dist-apks/MirrorStore-v1.0.0-release.apk
+          ls -lh dist-apks/
+
+      - name: Upload APK & Unit Test Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MirrorStore-APKs
+          path: |
+            dist-apks/*.apk
+            docs/assets/*.png
+
+      - name: Attach Built APKs & Mockups to GitHub Release (on tag or main/release run)
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG_NAME" =~ ^v ]]; then
+            TAG_NAME="v1.0.0"
+          fi
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist-apks/*.apk docs/assets/*.png --clobber
+          else
+            gh release create "$TAG_NAME" dist-apks/*.apk docs/assets/*.png \
+              --title "MirrorStore $TAG_NAME — Material You App Store & Split-APK Installer" \
+              --notes "Automated build of MirrorStore ($TAG_NAME) targeting Android 8.0 (API 26) through Android 16 (API 36)."
+          fi
+
+  deploy-pages:
+    name: Deploy GitHub Pages Showcase
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        continue-on-error: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4

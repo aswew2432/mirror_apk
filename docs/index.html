@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MirrorStore — Material You Android App Store &amp; Split-APK Installer</title>
+  <meta name="description" content="Open-source Material 3 (Material You) Android app store client with Google Play look & feel, APKMirror parser, SHA-256 & signing certificate verification, and built-in PackageInstaller session engine (Android 8.0 → 16)." />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-high: #1b2845;
+      --primary: #a8c7fa;
+      --primary-strong: #0b57d0;
+      --text: #eef2ff;
+      --muted: #9fb0cf;
+      --accent-green: #6dd58c;
+      --border: rgba(168, 199, 250, 0.18);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at 15% 0%, #152b59 0%, var(--bg) 45%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+    header {
+      padding: 24px 0;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      background: rgba(11, 17, 32, 0.85);
+      z-index: 20;
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 1.25rem; }
+    .brand-badge {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, #0b57d0, #3b82f6);
+      display: grid; place-items: center; font-weight: 800; color: #fff;
+    }
+    .nav-links { display: flex; gap: 22px; font-size: 0.95rem; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 22px; border-radius: 999px; font-weight: 600;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); text-decoration: none; }
+    .btn-primary { background: var(--primary); color: #041e49; }
+    .btn-outline { border: 1px solid var(--border); color: var(--text); background: rgba(255,255,255,0.04); }
+    .hero { padding: 72px 0 48px; text-align: center; }
+    .pill {
+      display: inline-block; padding: 6px 16px; border-radius: 999px;
+      background: rgba(168, 199, 250, 0.12); border: 1px solid var(--border);
+      color: var(--primary); font-size: 0.82rem; font-weight: 600; letter-spacing: 0.04em;
+      margin-bottom: 18px;
+    }
+    .hero h1 { font-size: clamp(2.4rem, 5vw, 3.8rem); letter-spacing: -0.02em; margin-bottom: 16px; }
+    .hero p { max-width: 760px; margin: 0 auto 30px; color: var(--muted); font-size: 1.15rem; }
+    .hero-actions { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-bottom: 44px; }
+    .hero-mockup {
+      width: 100%; border-radius: 24px; border: 1px solid var(--border);
+      box-shadow: 0 28px 80px rgba(0,0,0,0.55);
+    }
+    section { padding: 64px 0; border-top: 1px solid var(--border); }
+    h2 { font-size: 2rem; margin-bottom: 12px; }
+    .section-sub { color: var(--muted); margin-bottom: 36px; max-width: 720px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 26px;
+    }
+    .card h3 { font-size: 1.18rem; margin-bottom: 8px; color: #fff; }
+    .card p { color: var(--muted); font-size: 0.95rem; }
+    .shots-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 22px;
+    }
+    .shot-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 22px; padding: 14px; text-align: center;
+    }
+    .shot-card img { width: 100%; border-radius: 14px; margin-bottom: 10px; }
+    .shot-card span { font-size: 0.9rem; color: var(--muted); font-weight: 600; }
+    table {
+      width: 100%; border-collapse: collapse; background: var(--surface);
+      border-radius: 18px; overflow: hidden; border: 1px solid var(--border);
+    }
+    th, td { padding: 14px 18px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.93rem; }
+    th { background: var(--surface-high); color: var(--primary); font-weight: 600; }
+    td { color: var(--muted); }
+    td strong { color: var(--text); }
+    footer {
+      padding: 40px 0; border-top: 1px solid var(--border);
+      text-align: center; color: var(--muted); font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <div class="brand-badge">M</div>
+        <span>MirrorStore</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#android-compat">Android 8 → 16</a>
+        <a href="https://github.com/aswew2432/mirror_apk/releases/latest" class="btn btn-primary">Download APK</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" style="border-top:none;">
+      <span class="pill">KOTLIN • JETPACK COMPOSE • MATERIAL 3 • MIN SDK 26 → TARGET SDK 36</span>
+      <h1>MirrorStore for Android</h1>
+      <p>
+        A native Material You app store client with a Google Play-inspired experience, respectful APKMirror
+        parser, cryptographic SHA-256 &amp; certificate verification, and a built-in split-APK (<code>APKM</code> / <code>XAPK</code>)
+        <code>PackageInstaller</code> session engine.
+      </p>
+      <div class="hero-actions">
+        <a href="https://github.com/aswew2432/mirror_apk/releases/latest" class="btn btn-primary">Download Latest Release</a>
+        <a href="https://github.com/aswew2432/mirror_apk" class="btn btn-outline">View Source on GitHub</a>
+      </div>
+      <img src="assets/mockup_showcase.png" alt="MirrorStore Device Showcase Mockup" class="hero-mockup" />
+    </section>
+
+    <section id="features">
+      <h2>Engineered for Modern Android</h2>
+      <p class="section-sub">Clean MVVM + Hilt architecture with Room caching, WorkManager resumable downloads, and zero analytics.</p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Google Play Material You UI</h3>
+          <p>Dynamic wallpaper colors on Android 12+, curated Material 3 palettes on Android 8–11, AMOLED pure black mode, shared-element transitions, and tablet <code>NavigationRail</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Smart ABI / DPI / SDK Variant Picker</h3>
+          <p>Scores and selects the ideal APK or APKM bundle for your device's exact CPU architecture (<code>arm64-v8a</code>, <code>armeabi-v7a</code>, <code>x86_64</code>), screen density, and Android version.</p>
+        </div>
+        <div class="card">
+          <h3>Atomic Split-APK Session Installer</h3>
+          <p>Extracts <code>.apkm</code> &amp; <code>.xapk</code> archives safely (with Zip-Slip protection) and streams all splits into a single <code>PackageInstaller.Session</code>, plus optional Shizuku &amp; Root modes.</p>
+        </div>
+        <div class="card">
+          <h3>Cryptographic Verification</h3>
+          <p>Validates file size, streaming SHA-256 / MD5 hashes, and compares APK v2/v3 signing certificates against installed apps before installation to prevent key-conflict surprises.</p>
+        </div>
+        <div class="card">
+          <h3>Polite Swappable ApkSource</h3>
+          <p>Respects <code>robots.txt</code> and <code>Crawl-delay</code>, enforces per-host token-bucket rate limiting, caches pages in Room + OkHttp, and supports custom mirror URLs.</p>
+        </div>
+        <div class="card">
+          <h3>Resumable WorkManager Downloads</h3>
+          <p>HTTP <code>Range</code> pause/resume, free-storage preflight via <code>StatFs</code>, Wi-Fi-only constraints, Android 14+ <code>dataSync</code> foreground service compliance, and background update checks.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <h2>App Screenshots</h2>
+      <p class="section-sub">Light Material You, App Detail with SHA-256 &amp; Version History, Dark Library Downloads, and AMOLED Settings.</p>
+      <div class="shots-grid">
+        <div class="shot-card">
+          <img src="assets/screenshot_home_light.png" alt="Home Screen Light" />
+          <span>Home &amp; Carousels (Light)</span>
+        </div>
+        <div class="shot-card">
+          <img src="assets/screenshot_detail_light.png" alt="App Detail & Variants" />
+          <span>App Detail &amp; Version Picker</span>
+        </div>
+        <div class="shot-card">
+          <img src="assets/screenshot_library_dark.png" alt="Library & Installer Dark" />
+          <span>Downloads &amp; Silent Updates (Dark)</span>
+        </div>
+        <div class="shot-card">
+          <img src="assets/screenshot_settings_amoled.png" alt="AMOLED Settings" />
+          <span>Grouped Material 3 Settings (AMOLED)</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="android-compat">
+      <h2>Android 8.0 → Android 16 Compatibility Matrix</h2>
+      <p class="section-sub">Every API level from Oreo (API 26) to Android 16 (API 36) is explicitly handled via <code>AndroidVersionCompat</code>.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Android Release</th>
+            <th>API</th>
+            <th>How MirrorStore Handles It</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Android 8.0 / 8.1 (Oreo)</strong></td>
+            <td>26–27</td>
+            <td>Per-app <code>REQUEST_INSTALL_PACKAGES</code> flow via <code>canRequestPackageInstalls()</code>, adaptive launcher icons, notification channels, legacy <code>GET_SIGNATURES</code> check, and curated Material 3 fallback color schemes.</td>
+          </tr>
+          <tr>
+            <td><strong>Android 9 (Pie)</strong></td>
+            <td>28</td>
+            <td>Upgrades certificate verification to <code>PackageInfo.signingInfo</code> (APK Signature Scheme v2/v3 key rotation) and <code>longVersionCode</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Android 10 &amp; 11</strong></td>
+            <td>29–30</td>
+            <td>Scoped storage download directories (zero legacy storage permission needed), <code>QUERY_ALL_PACKAGES</code> + explicit <code>&lt;queries&gt;</code> declaration, and <code>getInstallSourceInfo()</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Android 12 / 12L</strong></td>
+            <td>31–32</td>
+            <td>Material You <code>dynamicLightColorScheme</code> / <code>dynamicDarkColorScheme</code>, unattended updates via <code>setRequireUserAction(USER_ACTION_NOT_REQUIRED)</code>, explicit <code>FLAG_MUTABLE</code> session <code>PendingIntent</code>, and <code>CoreSplashScreen</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Android 13 (Tiramisu)</strong></td>
+            <td>33</td>
+            <td>Runtime <code>POST_NOTIFICATIONS</code> permission request, Predictive Back gesture (<code>enableOnBackInvokedCallback="true"</code>), typed <code>PackageInfoFlags.of()</code>, and per-app <code>localeConfig</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Android 14 (Upside Down Cake)</strong></td>
+            <td>34</td>
+            <td>Typed <code>FOREGROUND_SERVICE_TYPE_DATA_SYNC</code> for <code>ApkDownloadWorker</code>, <code>setRequestUpdateOwnership(true)</code> on installer sessions, and explicit package-scoped mutable intents.</td>
+          </tr>
+          <tr>
+            <td><strong>Android 15 (Vanilla Ice Cream)</strong></td>
+            <td>35</td>
+            <td>Default edge-to-edge window insets via <code>enableEdgeToEdge()</code>, strict version downgrade pre-checks, and compliant foreground sync execution budgets.</td>
+          </tr>
+          <tr>
+            <td><strong>Android 16 (Baklava)</strong></td>
+            <td>36</td>
+            <td>Compiled &amp; targeted against API 36 with unlocked orientation/resizability for foldables &amp; tablets (<code>NavigationRail</code> on <code>>=600dp</code>) and smooth predictive back transitions.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>MirrorStore is an independent open-source Android project and is not affiliated with Google LLC or APKMirror / Illogical Robot LLC.</p>
+    </div>
+  </footer>
+</body>
+</html>
