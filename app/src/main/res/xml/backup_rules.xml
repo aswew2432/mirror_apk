@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <include domain="sharedpref" path="." />
-    <include domain="database" path="mirrorstore.db" />
-    <exclude domain="file" path="apks/" />
+    <exclude domain="file" path="apks" />
 </full-backup-content>
