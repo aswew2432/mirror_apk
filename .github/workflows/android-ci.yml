@@ -28,17 +28,27 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Install Android SDK Platform 36 & Build-Tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
+
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Run JVM Unit Tests (Parser Fixtures, Variant Selector, ViewModels)
-        run: ./gradlew testDebugUnitTest --stacktrace
-
-      - name: Assemble Debug & Release APKs
-        run: ./gradlew assembleDebug assembleRelease --stacktrace
+      - name: Run JVM Unit Tests & Assemble Debug/Release APKs
+        id: gradle_build
+        run: |
+          set -o pipefail
+          if ! ./gradlew testDebugUnitTest assembleDebug assembleRelease --stacktrace 2>&1 | tee gradle_build.log; then
+            echo "::error title=Gradle Build Error::$(grep -E 'e: |FAILURE:|What went wrong|\* Exception|> |FAILED' gradle_build.log | tail -n 35 | tr '\n' ' ')"
+            cat gradle_build.log >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "### MirrorStore Build & Unit Tests Passed" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare named APK artifacts
         run: |
@@ -47,7 +57,7 @@ jobs:
           cp app/build/outputs/apk/release/*.apk dist-apks/MirrorStore-v1.0.0-release.apk
           ls -lh dist-apks/
 
-      - name: Upload APK & Unit Test Artifacts
+      - name: Upload APK & Mockup Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: MirrorStore-APKs
@@ -55,21 +65,38 @@ jobs:
             dist-apks/*.apk
             docs/assets/*.png
 
-      - name: Attach Built APKs & Mockups to GitHub Release (on tag or main/release run)
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+      - name: Publish GitHub Release v1.0.0 with APKs & Mockup Screenshots
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG_NAME="${GITHUB_REF_NAME}"
-          if [[ ! "$TAG_NAME" =~ ^v ]]; then
-            TAG_NAME="v1.0.0"
+          TAG_NAME="v1.0.0"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
           fi
+          NOTES_FILE=$(mktemp)
+          cat << 'EOF' > "$NOTES_FILE"
+          ## MirrorStore v1.0.0 — Material You App Store & Split-APK Installer
+
+          Native Kotlin + Jetpack Compose + Material 3 Android client targeting **Android 8.0 (API 26) → Android 16 (API 36)**.
+
+          ### Highlights
+          - **Google Play Material You UI**: Dynamic wallpaper themes (Android 12+), 5 custom Material 3 palettes (Android 8–11), AMOLED pure black mode, adaptive tablet `NavigationRail`, and shared-element icon transitions.
+          - **APKMirror Swappable Source**: Respects `robots.txt` + `Crawl-delay`, polite per-host rate limiting, Room + OkHttp caching, version history picker, and automatic CPU ABI / DPI / minSdk variant scoring.
+          - **Split-APK & APKM Session Installer**: Streams `.apk`, `.apkm`, and `.xapk` split bundles into Android's `PackageInstaller.Session` with pre-install **SHA-256** and **signing certificate** verification (plus optional Shizuku & Root modes).
+
+          ### Attached Assets
+          - `MirrorStore-v1.0.0-release.apk` — R8-minified, resource-shrunk release build
+          - `MirrorStore-v1.0.0-debug.apk` — Debuggable build
+          - Device showcase mockup & Material 3 Light/Dark/AMOLED screenshots
+          EOF
+
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" dist-apks/*.apk docs/assets/*.png --clobber
           else
             gh release create "$TAG_NAME" dist-apks/*.apk docs/assets/*.png \
+              --target "${GITHUB_SHA}" \
               --title "MirrorStore $TAG_NAME — Material You App Store & Split-APK Installer" \
-              --notes "Automated build of MirrorStore ($TAG_NAME) targeting Android 8.0 (API 26) through Android 16 (API 36)."
+              --notes-file "$NOTES_FILE"
           fi
 
   deploy-pages:
