@@ -49,7 +49,8 @@ class MirrorDownloadManager @Inject constructor(
 
     suspend fun enqueueDownload(
         app: AppDetail,
-        variant: ApkVariant
+        variant: ApkVariant,
+        preResolvedDirectUrl: String? = null
     ): String {
         val downloadId = "${app.packageName}:${variant.versionName}:${variant.variantId}"
         val entity = DownloadEntity(
@@ -62,7 +63,7 @@ class MirrorDownloadManager @Inject constructor(
             packageType = variant.packageType.name,
             variantArchitecture = variant.architecture,
             sourcePageUrl = variant.variantPageUrl,
-            directDownloadUrl = null,
+            directDownloadUrl = preResolvedDirectUrl,
             localFilePath = null,
             downloadedBytes = 0L,
             totalBytes = variant.sizeBytes,
@@ -75,6 +76,25 @@ class MirrorDownloadManager @Inject constructor(
         downloadDao.upsert(entity)
         scheduleWorker(downloadId)
         return downloadId
+    }
+
+    /**
+     * Called automatically when the interactive in-app `WebView`'s `DownloadListener`
+     * intercepts an APK / APKM binary link (`download.php?id=...` or `*.apk` / `*.apkm`).
+     * Immediately hands the direct URL + authenticated WebKit cookies to [ApkDownloadWorker]
+     * so downloading & `PackageInstaller` session installation proceed automatically.
+     */
+    suspend fun resumeWithDirectUrl(downloadId: String, resolvedDirectUrl: String) {
+        val current = downloadDao.getById(downloadId) ?: return
+        downloadDao.upsert(
+            current.copy(
+                directDownloadUrl = resolvedDirectUrl,
+                status = DownloadStatus.QUEUED.name,
+                failureReason = null,
+                updatedAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        scheduleWorker(downloadId)
     }
 
     suspend fun pauseDownload(downloadId: String) {

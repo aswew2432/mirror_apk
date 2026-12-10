@@ -90,6 +90,7 @@ import com.mirrorstore.app.domain.usecase.ScoredVariant
 import com.mirrorstore.app.domain.usecase.VariantSelector
 import com.mirrorstore.app.installer.MirrorPackageInstaller
 import com.mirrorstore.app.ui.components.ErrorStateCard
+import com.mirrorstore.app.ui.components.InteractiveWebDownloadSheet
 import com.mirrorstore.app.ui.components.RoundedAppIcon
 import com.mirrorstore.app.ui.components.ShimmerFeedPlaceholder
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -114,6 +115,8 @@ data class AppDetailUiState(
     val activeDownload: DownloadTask? = null,
     val isFavorite: Boolean = false,
     val showUnknownSourcesDialog: Boolean = false,
+    val interactiveWebDownloadUrl: String? = null,
+    val pendingInteractiveVariant: ApkVariant? = null,
     val signatureWarningMessage: String? = null,
     val snackbarMessage: String? = null,
     val errorMessage: String? = null
@@ -205,7 +208,17 @@ class AppDetailViewModel @Inject constructor(
     private fun observePackageStreams(packageName: String) {
         viewModelScope.launch {
             downloadManager.observeLatestForPackage(packageName).collectLatest { task ->
-                _uiState.update { it.copy(activeDownload = task) }
+                val autoVerifyUrl = if (task?.status == DownloadStatus.NEEDS_VERIFICATION) {
+                    task.failureReason?.takeIf { it.startsWith("http") } ?: task.sourcePageUrl
+                } else {
+                    _uiState.value.interactiveWebDownloadUrl
+                }
+                _uiState.update {
+                    it.copy(
+                        activeDownload = task,
+                        interactiveWebDownloadUrl = autoVerifyUrl
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -244,6 +257,7 @@ class AppDetailViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            _uiState.update { it.copy(pendingInteractiveVariant = variant) }
             val active = _uiState.value.activeDownload
             val readyFile = active?.localFilePath?.let { File(it) }
             if (active?.status == DownloadStatus.COMPLETED && readyFile?.exists() == true) {
@@ -264,6 +278,53 @@ class AppDetailViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Opens the visible interactive in-app WebView sheet directly so the user can view/verify
+     * the page and have MirrorStore automatically capture and install the APK binary.
+     */
+    fun openInteractiveBrowserAutoDownload(variant: ApkVariant? = _uiState.value.recommendedVariant) {
+        val target = variant ?: return
+        _uiState.update {
+            it.copy(
+                pendingInteractiveVariant = target,
+                interactiveWebDownloadUrl = target.variantPageUrl
+            )
+        }
+    }
+
+    /**
+     * Triggered automatically by [InteractiveWebDownloadSheet]'s `DownloadListener` as soon as
+     * the upstream page serves the `.apk` / `.apkm` / `download.php` stream.
+     */
+    fun onDirectDownloadCapturedFromWebView(directUrl: String) {
+        val detail = _uiState.value.detail ?: return
+        val variant = _uiState.value.pendingInteractiveVariant
+            ?: _uiState.value.recommendedVariant
+            ?: return
+
+        _uiState.update { it.copy(interactiveWebDownloadUrl = null) }
+
+        viewModelScope.launch {
+            val existing = _uiState.value.activeDownload
+            if (existing != null) {
+                downloadManager.resumeWithDirectUrl(existing.downloadId, directUrl)
+            } else {
+                downloadManager.enqueueDownload(
+                    app = detail,
+                    variant = variant,
+                    preResolvedDirectUrl = directUrl
+                )
+            }
+            _uiState.update {
+                it.copy(snackbarMessage = "Verified! Auto-downloading & installing ${detail.name}…")
+            }
+        }
+    }
+
+    fun dismissInteractiveWebSheet() {
+        _uiState.update { it.copy(interactiveWebDownloadUrl = null) }
     }
 
     private fun handleInstallOutcome(outcome: InstallOutcome) {
@@ -539,6 +600,7 @@ fun AppDetailScreen(
                             installed = state.installedApp,
                             activeDownload = state.activeDownload,
                             onPrimaryInstallOrUpdate = { viewModel.startDownloadOrInstall() },
+                            onVerifyInWebView = { viewModel.openInteractiveBrowserAutoDownload() },
                             onPickVariants = { showVariantSheet = true },
                             onPause = viewModel::pauseActiveDownload,
                             onResume = viewModel::resumeActiveDownload,
@@ -850,6 +912,18 @@ fun AppDetailScreen(
             }
         }
     }
+
+    // Visible interactive WebView sheet: opens automatically when upstream requires human
+    // page verification, then auto-captures the APK binary stream via DownloadListener!
+    val verifyWebUrl = state.interactiveWebDownloadUrl
+    if (!verifyWebUrl.isNullOrBlank()) {
+        InteractiveWebDownloadSheet(
+            initialUrl = verifyWebUrl,
+            appName = state.detail?.name ?: fallbackSummary?.name ?: "Package",
+            onDirectApkCaptured = viewModel::onDirectDownloadCapturedFromWebView,
+            onDismiss = viewModel::dismissInteractiveWebSheet
+        )
+    }
 }
 
 @Composable
@@ -859,11 +933,31 @@ private fun PrimaryActionSection(
     installed: InstalledApp?,
     activeDownload: DownloadTask?,
     onPrimaryInstallOrUpdate: () -> Unit,
+    onVerifyInWebView: () -> Unit,
     onPickVariants: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onCancel: () -> Unit
 ) {
+    if (activeDownload?.status == DownloadStatus.NEEDS_VERIFICATION) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onVerifyInWebView,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Text("Verify Page & Auto-Download")
+            }
+            Text(
+                text = "Upstream requested human page verification. Complete once in the in-app view and MirrorStore will download & install automatically.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        return
+    }
     val isDownloading = activeDownload?.status in listOf(
         DownloadStatus.QUEUED,
         DownloadStatus.DOWNLOADING,

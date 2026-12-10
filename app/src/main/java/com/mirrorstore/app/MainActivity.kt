@@ -22,22 +22,28 @@ import androidx.lifecycle.viewModelScope
 import com.mirrorstore.app.core.util.AndroidVersionCompat
 import com.mirrorstore.app.data.preferences.SettingsDataStore
 import com.mirrorstore.app.download.UpdateScheduler
+import com.mirrorstore.app.domain.model.PackageType
 import com.mirrorstore.app.domain.model.UserPreferences
+import com.mirrorstore.app.installer.MirrorPackageInstaller
 import com.mirrorstore.app.ui.navigation.MirrorStoreAppShell
 import com.mirrorstore.app.ui.screens.onboarding.OnboardingScreen
 import com.mirrorstore.app.ui.theme.MirrorStoreTheme
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
 import javax.inject.Inject
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val settingsDataStore: SettingsDataStore,
-    private val updateScheduler: UpdateScheduler
+    private val updateScheduler: UpdateScheduler,
+    private val packageInstaller: MirrorPackageInstaller
 ) : ViewModel() {
 
     val preferences: StateFlow<UserPreferences?> = settingsDataStore.preferencesFlow
@@ -51,6 +57,38 @@ class MainViewModel @Inject constructor(
                 current.updateCheckInterval,
                 current.autoUpdateWifiCharging
             )
+        }
+    }
+
+    /**
+     * Automatically stages and installs a `content://` APK / APKM / XAPK URI handed off by
+     * an Android Custom Tab (`androidx.browser`) or system file view intent.
+     */
+    fun installExternalPackageUri(context: android.content.Context, uri: android.net.Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val stagingDir = File(context.cacheDir, "apks/incoming").apply { mkdirs() }
+            val pathSegment = uri.lastPathSegment?.lowercase().orEmpty()
+            val pkgType = when {
+                pathSegment.endsWith(".apkm") -> PackageType.APKM
+                pathSegment.endsWith(".xapk") -> PackageType.XAPK
+                else -> PackageType.APK
+            }
+            val stagedFile = File(stagingDir, "external_${System.currentTimeMillis()}.${pkgType.name.lowercase()}")
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(stagedFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                if (stagedFile.exists() && stagedFile.length() > 0L) {
+                    packageInstaller.installPackage(
+                        archiveFile = stagedFile,
+                        packageName = "external.package",
+                        versionName = "Imported",
+                        packageType = pkgType
+                    )
+                }
+            }
         }
     }
 }
@@ -117,6 +155,13 @@ class MainActivity : AppCompatActivity() {
                             if (!granted && prefs.notifyOnUpdates) {
                                 notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
+                        }
+                    }
+
+                    LaunchedEffect(intent?.data) {
+                        val incomingUri = intent?.data
+                        if (intent?.action == Intent.ACTION_VIEW && incomingUri?.scheme == "content") {
+                            mainViewModel.installExternalPackageUri(this@MainActivity, incomingUri)
                         }
                     }
 

@@ -46,7 +46,8 @@ enum class DownloadDirectoryOption(val label: String) {
 }
 
 enum class SourceProviderType(val label: String) {
-    APKMIRROR("APKMirror (www.apkmirror.com)"),
+    APKMIRROR("APKMirror (WebView Session + Auto Download)"),
+    FDROID("F-Droid Official API (100% Direct Auto-Download)"),
     CUSTOM("Custom Mirror / Pluggable Source URL")
 }
 

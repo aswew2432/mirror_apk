@@ -18,6 +18,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.mirrorstore.app.MainActivity
 import com.mirrorstore.app.R
+import com.mirrorstore.app.core.network.InteractiveVerificationRequiredException
 import com.mirrorstore.app.core.util.AndroidVersionCompat
 import com.mirrorstore.app.data.local.dao.DownloadDao
 import com.mirrorstore.app.data.preferences.SettingsDataStore
@@ -147,6 +148,12 @@ class ApkDownloadWorker @AssistedInject constructor(
             )
 
             okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+                if (response.code == 403 || response.code == 503) {
+                    throw InteractiveVerificationRequiredException(
+                        verificationUrl = record.sourcePageUrl.ifBlank { directUrl },
+                        message = "Page verification needed — tap Verify & Auto-Download."
+                    )
+                }
                 if (!response.isSuccessful && response.code != 206) {
                     if (response.code in 500..599 || response.code == 429) {
                         return@withContext Result.retry()
@@ -275,6 +282,13 @@ class ApkDownloadWorker @AssistedInject constructor(
             }
 
             Result.success()
+        } catch (verifyEx: InteractiveVerificationRequiredException) {
+            downloadDao.updateStatus(
+                downloadId = downloadId,
+                status = DownloadStatus.NEEDS_VERIFICATION.name,
+                reason = verifyEx.verificationUrl
+            )
+            Result.failure()
         } catch (ioe: IOException) {
             if (runAttemptCount < MAX_RETRIES) {
                 Result.retry()

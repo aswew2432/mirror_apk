@@ -410,10 +410,10 @@ fun SettingsScreen(
                 PreferenceGroupCard(title = stringResource(R.string.settings_group_source)) {
                     ClickablePrefRow(
                         title = "Repository source",
-                        subtitle = if (prefs.activeSource == SourceProviderType.APKMIRROR) {
-                            SourceProviderType.APKMIRROR.label
-                        } else {
-                            "Custom: ${prefs.customSourceUrl}"
+                        subtitle = when (prefs.activeSource) {
+                            SourceProviderType.APKMIRROR -> SourceProviderType.APKMIRROR.label
+                            SourceProviderType.FDROID -> SourceProviderType.FDROID.label
+                            SourceProviderType.CUSTOM -> "Custom: ${prefs.customSourceUrl}"
                         },
                         onClick = { showCustomSourceDialog = true }
                     )

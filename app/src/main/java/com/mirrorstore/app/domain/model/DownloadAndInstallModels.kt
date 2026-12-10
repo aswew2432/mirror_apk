@@ -7,6 +7,7 @@ enum class DownloadStatus {
     QUEUED,
     DOWNLOADING,
     PAUSED,
+    NEEDS_VERIFICATION,
     VERIFYING,
     COMPLETED,
     INSTALLING,

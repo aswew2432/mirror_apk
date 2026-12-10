@@ -11,12 +11,12 @@ android {
     namespace = "com.mirrorstore.app"
     compileSdk = 36
 
-    defaultConfig {
+        defaultConfig {
         applicationId = "com.mirrorstore.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 101
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

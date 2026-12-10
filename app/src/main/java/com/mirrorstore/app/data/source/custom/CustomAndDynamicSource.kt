@@ -2,6 +2,7 @@ package com.mirrorstore.app.data.source.custom
 
 import com.mirrorstore.app.data.preferences.SettingsDataStore
 import com.mirrorstore.app.data.source.apkmirror.ApkMirrorSource
+import com.mirrorstore.app.data.source.fdroid.FDroidApkSource
 import com.mirrorstore.app.domain.model.ApkVariant
 import com.mirrorstore.app.domain.model.AppDetail
 import com.mirrorstore.app.domain.model.AppSummary
@@ -109,6 +110,7 @@ class CustomJsonApkSource @Inject constructor(
 class DynamicApkSourceRouter @Inject constructor(
     private val settingsDataStore: SettingsDataStore,
     private val apkMirrorSource: ApkMirrorSource,
+    private val fDroidApkSource: FDroidApkSource,
     private val customJsonApkSource: CustomJsonApkSource
 ) : ApkSource {
 
@@ -120,6 +122,7 @@ class DynamicApkSourceRouter @Inject constructor(
         val prefs = settingsDataStore.preferencesFlow.first()
         return when (prefs.activeSource) {
             SourceProviderType.APKMIRROR -> apkMirrorSource
+            SourceProviderType.FDROID -> fDroidApkSource
             SourceProviderType.CUSTOM -> customJsonApkSource
         }
     }

@@ -1,6 +1,7 @@
 package com.mirrorstore.app.data.source.apkmirror
 
 import com.mirrorstore.app.core.network.HostRateLimiter
+import com.mirrorstore.app.core.network.InteractiveVerificationRequiredException
 import com.mirrorstore.app.core.network.RobotsTxtPolicy
 import com.mirrorstore.app.data.local.dao.PageCacheDao
 import com.mirrorstore.app.data.local.entity.PageCacheEntity
@@ -191,21 +192,6 @@ class ApkMirrorSource @Inject constructor(
         variant: ApkVariant
     ): Result<ResolvedDownload> = withContext(Dispatchers.IO) {
         runCatching {
-            // Step 1: Load the variant landing page to extract intermediate key link & SHA-256
-            val step1Html = fetchHtml(variant.variantPageUrl)
-            val step1 = parser.parseVariantDownloadPage(step1Html, variant.variantPageUrl)
-            val intermediateUrl = step1.intermediateDownloadUrl
-                ?: throw IOException("Download button not found on variant page.")
-
-            // Step 2: Load intermediate download page if not already pointing to download.php
-            val finalUrl = if (intermediateUrl.contains("download.php")) {
-                intermediateUrl
-            } else {
-                val step2Html = fetchHtml(intermediateUrl)
-                parser.parseFinalDownloadLink(step2Html, intermediateUrl)
-                    ?: throw IOException("Unable to resolve final download token on APKMirror.")
-            }
-
             val ext = when (variant.packageType) {
                 PackageType.APK -> "apk"
                 PackageType.APKM -> "apkm"
@@ -213,6 +199,44 @@ class ApkMirrorSource @Inject constructor(
                 PackageType.SPLIT_BUNDLE -> "zip"
             }
             val safeFileName = "${variant.variantId}_${variant.versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_")}.$ext"
+
+            // If variantPageUrl is already a direct binary (.apk/.apkm/.xapk/download.php), return immediately
+            if (variant.variantPageUrl.contains("download.php") ||
+                variant.variantPageUrl.endsWith(".apk", ignoreCase = true) ||
+                variant.variantPageUrl.endsWith(".apkm", ignoreCase = true) ||
+                variant.variantPageUrl.endsWith(".xapk", ignoreCase = true)
+            ) {
+                return@runCatching ResolvedDownload(
+                    directUrl = variant.variantPageUrl,
+                    fileName = safeFileName,
+                    packageType = variant.packageType,
+                    expectedSizeBytes = variant.sizeBytes,
+                    expectedSha256 = variant.sha256,
+                    expectedMd5 = variant.md5,
+                    signerCertSha256 = null
+                )
+            }
+
+            // Step 1: Load the variant landing page to extract intermediate key link & SHA-256
+            val step1Html = fetchHtml(variant.variantPageUrl)
+            val step1 = parser.parseVariantDownloadPage(step1Html, variant.variantPageUrl)
+            val intermediateUrl = step1.intermediateDownloadUrl
+                ?: throw InteractiveVerificationRequiredException(
+                    verificationUrl = variant.variantPageUrl,
+                    message = "Complete page verification in the in-app browser — download will start automatically."
+                )
+
+            // Step 2: Load intermediate download page if not already pointing to download.php
+            val finalUrl = if (intermediateUrl.contains("download.php")) {
+                intermediateUrl
+            } else {
+                val step2Html = fetchHtml(intermediateUrl)
+                parser.parseFinalDownloadLink(step2Html, intermediateUrl)
+                    ?: throw InteractiveVerificationRequiredException(
+                        verificationUrl = intermediateUrl,
+                        message = "Complete page verification in the in-app browser — download will start automatically."
+                    )
+            }
 
             ResolvedDownload(
                 directUrl = finalUrl,
@@ -258,6 +282,12 @@ class ApkMirrorSource @Inject constructor(
             .build()
 
         okHttpClient.newCall(request).execute().use { response ->
+            if (response.code == 403 || response.code == 503) {
+                throw InteractiveVerificationRequiredException(
+                    verificationUrl = url,
+                    message = "Upstream requires interactive browser verification for $url"
+                )
+            }
             if (response.code == 429) {
                 // Respect server backoff immediately
                 rateLimiter.minIntervalMs = (rateLimiter.minIntervalMs * 2).coerceAtMost(10_000L)

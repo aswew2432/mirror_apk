@@ -2,6 +2,7 @@ package com.mirrorstore.app.core.di
 
 import android.content.Context
 import androidx.room.Room
+import com.mirrorstore.app.core.network.WebKitCookieBridgeJar
 import com.mirrorstore.app.core.util.AndroidDeviceSpecProvider
 import com.mirrorstore.app.core.util.DeviceSpecProvider
 import com.mirrorstore.app.data.local.MirrorStoreDatabase
@@ -50,6 +51,7 @@ object AppProvidersModule {
     fun provideOkHttpClient(cache: Cache): OkHttpClient {
         return OkHttpClient.Builder()
             .cache(cache)
+            .cookieJar(WebKitCookieBridgeJar())
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)

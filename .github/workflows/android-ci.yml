@@ -53,8 +53,8 @@ jobs:
       - name: Prepare named APK artifacts
         run: |
           mkdir -p dist-apks
-          cp app/build/outputs/apk/debug/*.apk dist-apks/MirrorStore-v1.0.0-debug.apk
-          cp app/build/outputs/apk/release/*.apk dist-apks/MirrorStore-v1.0.0-release.apk
+          cp app/build/outputs/apk/debug/*.apk dist-apks/MirrorStore-v1.1.0-debug.apk
+          cp app/build/outputs/apk/release/*.apk dist-apks/MirrorStore-v1.1.0-release.apk
           ls -lh dist-apks/
 
       - name: Upload APK & Mockup Artifacts
@@ -69,32 +69,31 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG_NAME="v1.0.0"
+          TAG_NAME="v1.1.0"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG_NAME="${GITHUB_REF_NAME}"
           fi
           NOTES_FILE=$(mktemp)
           cat << 'EOF' > "$NOTES_FILE"
-          ## MirrorStore v1.0.0 — Material You App Store & Split-APK Installer
+          ## MirrorStore v1.1.0 — Material You App Store, Auto-Download Handoff & Split-APK Installer
 
-          Native Kotlin + Jetpack Compose + Material 3 Android client targeting **Android 8.0 (API 26) → Android 16 (API 36)** with a Google Play-style UI, swappable **APKMirror** source, cryptographic **SHA-256 & signing certificate** verification, and a built-in split-APK (`APK` / `APKM` / `XAPK`) `PackageInstaller` session engine.
+          Native Kotlin + Jetpack Compose + Material 3 Android client targeting **Android 8.0 (API 26) → Android 16 (API 36)** with a Google Play-style UI, swappable **APKMirror** + **F-Droid Official** sources, interactive `WebView` + `DownloadListener` auto-download handoff, cryptographic **SHA-256 & signing certificate** verification, and a built-in split-APK (`APK` / `APKM` / `XAPK`) `PackageInstaller` session engine.
 
-          ![MirrorStore Device Mockup Showcase](https://github.com/aswew2432/mirror_apk/releases/download/v1.0.0/mockup_showcase.png)
+          ![MirrorStore Device Mockup Showcase](https://github.com/aswew2432/mirror_apk/releases/download/v1.1.0/mockup_showcase.png)
 
           ### App Screenshots
 
           | Home & Carousels (Light) | App Detail & Variants | Library & Downloads (Dark) | Grouped Settings (AMOLED) |
           | :---: | :---: | :---: | :---: |
-          | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.0.0/screenshot_home_light.png) | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.0.0/screenshot_detail_light.png) | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.0.0/screenshot_library_dark.png) | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.0.0/screenshot_settings_amoled.png) |
+          | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.1.0/screenshot_home_light.png) | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.1.0/screenshot_detail_light.png) | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.1.0/screenshot_library_dark.png) | ![](https://github.com/aswew2432/mirror_apk/releases/download/v1.1.0/screenshot_settings_amoled.png) |
 
           ### Downloads
-          - **`MirrorStore-v1.0.0-release.apk`** — R8-minified, resource-shrunk release build
-          - **`MirrorStore-v1.0.0-debug.apk`** — Debuggable build (`com.mirrorstore.app.debug`)
+          - **`MirrorStore-v1.1.0-release.apk`** — R8-minified, resource-shrunk release build
+          - **`MirrorStore-v1.1.0-debug.apk`** — Debuggable build (`com.mirrorstore.app.debug`)
 
-          ### Highlights
-          - **Google Play Material You UI**: Dynamic wallpaper themes (Android 12+), 5 custom Material 3 fallback palettes (Android 8–11), AMOLED pure black mode, adaptive tablet `NavigationRail`, and shared-element icon transitions.
-          - **APKMirror Swappable Source**: Respects `robots.txt` + `Crawl-delay`, polite per-host rate limiting, Room + OkHttp caching, version history picker, and automatic CPU ABI / DPI / minSdk variant scoring.
-          - **Split-APK & APKM Session Installer**: Streams `.apk`, `.apkm`, and `.xapk` split bundles into Android's `PackageInstaller.Session` with pre-install **SHA-256** and **signing certificate** verification (plus optional Shizuku & Root modes).
+          ### What's New in v1.1.0
+          - **Automatic In-App Download Handoff (`InteractiveWebDownloadSheet` + `WebKitCookieBridgeJar`)**: When APKMirror requires interactive human verification, MirrorStore opens a visible in-app `WebView` (with Custom Tab fallback), shares authenticated WebKit session cookies with `OkHttpClient`, and uses Android's `DownloadListener` to **automatically capture** the resulting `.apk` / `.apkm` / `download.php` stream straight into `ApkDownloadWorker` and `PackageInstaller.Session` without manual file picking.
+          - **Official F-Droid Direct Auto-Download Source (`FDroidApkSource`)**: Added F-Droid's official REST API (`f-droid.org/api/v1`) as a selectable repository in Settings for 100% unattended one-tap direct background downloads.
           EOF
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
