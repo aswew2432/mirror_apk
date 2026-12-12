@@ -225,7 +225,7 @@ fun CarouselAppCard(
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                text = String.format(Locale.US, "%.1f", app.rating),
+                text = if (app.rating > 0f) String.format(Locale.US, "%.1f", app.rating) else "—",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -299,7 +299,7 @@ fun RankedAppRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = String.format(Locale.US, "%.1f", app.rating),
+                    text = if (app.rating > 0f) String.format(Locale.US, "%.1f", app.rating) else "—",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

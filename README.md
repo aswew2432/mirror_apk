@@ -59,8 +59,8 @@
 - **Polished States & Accessibility**: Shimmer skeleton loaders, empty states, error cards with retry, `>= 48dp` touch targets, TalkBack semantics, and multi-locale strings (`en`, `ar`, and per-app language picker).
 
 ### Polite Swappable Data Source (`ApkSource`) & Auto-Download Handoff
-- **Clean Abstraction**: `ApkSource` interface backed by `ApkMirrorSource`, **`FDroidApkSource`** (official `f-droid.org/api/v1` for 100% unattended direct background APK downloads), and `CustomJsonApkSource`, dynamically switched at runtime via `DynamicApkSourceRouter`.
-- **Automatic In-App Verification Handoff (`InteractiveWebDownloadSheet` + `WebKitCookieBridgeJar`)**: Whenever an upstream page requires human verification (`HTTP 403`/`503`), MirrorStore opens a visible in-app `WebView` (with `androidx.browser` Custom Tab fallback). As soon as verification succeeds and the server begins serving the `.apk` / `.apkm` / `download.php` stream, Android's `DownloadListener` **automatically captures** the direct binary URL + authenticated `CookieManager` cookies and hands them straight to `ApkDownloadWorker` and `PackageInstaller.Session` without manual file picking.
+- **Clean Abstraction**: `ApkSource` interface backed by `ApkMirrorSource`, **`FDroidApkSource`** (F-Droid API and direct APK downloads when available), and `CustomJsonApkSource`, dynamically switched at runtime via `DynamicApkSourceRouter`.
+- **Automatic In-App Verification Handoff (`InteractiveWebDownloadSheet` + `WebKitCookieBridgeJar`)**: Whenever an upstream page requires human verification (`HTTP 403`/`503`), MirrorStore opens a visible in-app `WebView` (with `androidx.browser` Custom Tab fallback). If the page starts a supported download, the in-app WebView can hand its URL to `ApkDownloadWorker` without manual file picking. The server may require further interaction or reject a separate download request. Custom Tabs do not hand their downloads back automatically. Android can require permission and install confirmation.
 - **Respectful Networking**: Parses and obeys `robots.txt` (`Allow`, `Disallow`, and `Crawl-delay`), enforces per-host token-bucket spacing (`HostRateLimiter`), sets an explicit open-source `User-Agent`, and caches parsed models in **Room** (`page_cache`) alongside **OkHttp's 30 MB HTTP cache**.
 - **Multi-Step Download Resolution**: Automatically traverses APKMirror's variant page → intermediate key page → final `download.php?id=...&key=...` URL while extracting SHA-256, MD5, exact byte size, and certificate fingerprints.
 - **Smart Device Variant Scoring**: `VariantSelector` matches device `Build.SUPPORTED_ABIS` (`arm64-v8a`, `armeabi-v7a`, `x86_64`), `Build.VERSION.SDK_INT`, and screen density DPI (`nodpi`, `320-640dpi`, etc.).
@@ -193,3 +193,7 @@ Every push and pull request runs [`.github/workflows/android-ci.yml`](.github/wo
 ## Third-Party Disclaimer
 
 > **MirrorStore** is an independent open-source project and is **not affiliated with, endorsed by, or sponsored by Google LLC or APKMirror / Illogical Robot LLC**. All third-party trademarks, application names, and packages belong to their respective owners. Always verify package permissions and signing certificates before installing packages from external sources.
+
+### APKMirror availability
+
+APKMirror is a third-party website, not an API controlled by this project. Pages can change, deny automated requests or require interaction, and downloads are not guaranteed to work unattended. The app does not bypass security checks. APKMirror results and variants are shown only when available from parsed pages or cache; unavailable data is not replaced with demo releases. Android may require user approval before installing.

@@ -6,8 +6,8 @@ import kotlinx.serialization.Serializable
  * High-level store section / category chip used on the Google Play-inspired Home & Games tabs.
  */
 enum class StoreSection(val label: String) {
-    FOR_YOU("For you"),
-    TOP_CHARTS("Top charts"),
+    FOR_YOU("Discover"),
+    TOP_CHARTS("All releases"),
     CATEGORIES("Categories"),
     NEW_RELEASES("New")
 }

@@ -16,9 +16,9 @@
     <string name="chip_top_charts">Top charts</string>
     <string name="chip_categories">Categories</string>
     <string name="chip_new">New</string>
-    <string name="section_trending">Trending now</string>
+    <string name="section_trending">Latest uploads</string>
     <string name="section_recently_updated">Recently updated</string>
-    <string name="section_top_free">Top free apps</string>
+    <string name="section_top_free">More releases</string>
     <string name="section_recommended_games">Featured games</string>
 
     <!-- App Detail -->

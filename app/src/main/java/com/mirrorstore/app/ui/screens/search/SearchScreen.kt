@@ -44,6 +44,7 @@ import com.mirrorstore.app.R
 import com.mirrorstore.app.data.repository.StoreUserDataRepository
 import com.mirrorstore.app.domain.model.AppSummary
 import com.mirrorstore.app.domain.source.ApkSource
+import com.mirrorstore.app.ui.components.ErrorStateCard
 import com.mirrorstore.app.ui.components.RankedAppRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -78,10 +79,12 @@ class SearchViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private var debounceJob: Job? = null
+    private var searchJob: Job? = null
 
     fun onQueryChange(newQuery: String) {
         _uiState.update { it.copy(query = newQuery) }
         debounceJob?.cancel()
+        searchJob?.cancel()
         if (newQuery.trim().length < 2) {
             _uiState.update { it.copy(results = emptyList(), hasSearched = false, isSearching = false) }
             return
@@ -96,7 +99,8 @@ class SearchViewModel @Inject constructor(
         val trimmed = rawQuery.trim()
         if (trimmed.isEmpty()) return
         debounceJob?.cancel()
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             _uiState.update { it.copy(query = trimmed, isSearching = true, errorMessage = null) }
             userDataRepository.recordSearch(trimmed)
             val result = apkSource.searchApps(trimmed)
@@ -111,7 +115,7 @@ class SearchViewModel @Inject constructor(
                         it.copy(
                             isSearching = false,
                             hasSearched = true,
-                            errorMessage = err.localizedMessage
+                            errorMessage = err.localizedMessage ?: "Could not search the source."
                         )
                     }
                 }
@@ -121,6 +125,7 @@ class SearchViewModel @Inject constructor(
 
     fun clearQuery() {
         debounceJob?.cancel()
+        searchJob?.cancel()
         _uiState.value = SearchUiState()
     }
 
@@ -237,6 +242,14 @@ fun SearchScreen(
                         }
                     }
                 }
+            }
+
+            state.errorMessage != null -> {
+                ErrorStateCard(
+                    message = state.errorMessage.orEmpty(),
+                    onRetry = { viewModel.submitSearch() },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             state.hasSearched && state.results.isEmpty() -> {

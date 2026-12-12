@@ -132,7 +132,10 @@ class ApkDownloadWorker @AssistedInject constructor(
             val requestBuilder = Request.Builder()
                 .url(directUrl)
                 .header("User-Agent", ApkMirrorSource.USER_AGENT)
-            if (existingLength > 0L) {
+            // Without a trusted checksum, an older partial file could belong to a different
+            // version of the resource. Restart rather than silently combining two files.
+            val canResume = existingLength > 0L && (!expectedSha256.isNullOrBlank() || !expectedMd5.isNullOrBlank())
+            if (canResume) {
                 requestBuilder.header("Range", "bytes=$existingLength-")
             }
 
@@ -162,6 +165,13 @@ class ApkDownloadWorker @AssistedInject constructor(
                 }
 
                 val isPartial = response.code == 206
+                if (isPartial && (!canResume || !isMatchingContentRange(response.header("Content-Range"), existingLength))) {
+                    throw IOException("Download server returned an unexpected partial response.")
+                }
+                val contentType = response.header("Content-Type").orEmpty().substringBefore(';').trim()
+                if (contentType.equals("text/html", ignoreCase = true)) {
+                    throw IOException("Download server returned a web page instead of a package. Open the source page and try again.")
+                }
                 val contentLength = response.body?.contentLength() ?: -1L
                 val totalLength = when {
                     isPartial && contentLength > 0 -> existingLength + contentLength

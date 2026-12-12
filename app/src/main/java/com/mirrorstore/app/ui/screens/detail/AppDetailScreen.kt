@@ -178,7 +178,7 @@ class AppDetailViewModel @Inject constructor(
                     }
 
                     val ranked = variantSelector.rankVariants(variants, spec)
-                    val best = variantSelector.selectBestVariant(variants, spec) ?: variants.firstOrNull()
+                    val best = variantSelector.selectBestVariant(variants, spec)
                     val installed = installedAppsRepository.getInstalledApp(detail.packageName)
 
                     _uiState.update {
@@ -236,7 +236,7 @@ class AppDetailViewModel @Inject constructor(
                 apkSource.getVersionVariants(version.versionPageUrl).getOrNull().orEmpty()
             }
             val ranked = variantSelector.rankVariants(variants, spec)
-            val best = variantSelector.selectBestVariant(variants, spec) ?: variants.firstOrNull()
+            val best = variantSelector.selectBestVariant(variants, spec)
             _uiState.update {
                 it.copy(
                     selectedVersion = version,
@@ -260,7 +260,9 @@ class AppDetailViewModel @Inject constructor(
             _uiState.update { it.copy(pendingInteractiveVariant = variant) }
             val active = _uiState.value.activeDownload
             val readyFile = active?.localFilePath?.let { File(it) }
-            if (active?.status == DownloadStatus.COMPLETED && readyFile?.exists() == true) {
+            if (active?.status == DownloadStatus.COMPLETED && readyFile?.exists() == true &&
+                active.sourcePageUrl == variant.variantPageUrl && active.versionName == variant.versionName &&
+                active.packageType == variant.packageType) {
                 val outcome = packageInstaller.installPackage(
                     archiveFile = readyFile,
                     packageName = detail.packageName,
@@ -308,7 +310,8 @@ class AppDetailViewModel @Inject constructor(
 
         viewModelScope.launch {
             val existing = _uiState.value.activeDownload
-            if (existing != null) {
+            if (existing != null && existing.status == DownloadStatus.NEEDS_VERIFICATION &&
+                existing.sourcePageUrl == variant.variantPageUrl) {
                 downloadManager.resumeWithDirectUrl(existing.downloadId, directUrl)
             } else {
                 downloadManager.enqueueDownload(
@@ -573,7 +576,7 @@ fun AppDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 MetricColumn(
-                                    topText = "${String.format(Locale.US, "%.1f", detail.rating)} ★",
+                                    topText = if (detail.rating > 0f) "${String.format(Locale.US, "%.1f", detail.rating)} ★" else "—",
                                     bottomText = detail.ratingCountLabel
                                 )
                                 MetricColumn(
@@ -599,6 +602,7 @@ fun AppDetailScreen(
                             detail = detail,
                             installed = state.installedApp,
                             activeDownload = state.activeDownload,
+                            hasCompatibleVariant = state.recommendedVariant != null,
                             onPrimaryInstallOrUpdate = { viewModel.startDownloadOrInstall() },
                             onVerifyInWebView = { viewModel.openInteractiveBrowserAutoDownload() },
                             onPickVariants = { showVariantSheet = true },
@@ -627,14 +631,14 @@ fun AppDetailScreen(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        text = stringResource(R.string.detail_signature_verified),
+                                        text = "Signature check before installation",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = detail.sha256CertFingerprint?.let {
                                             "Cert SHA-256: ${it.take(24)}…"
-                                        } ?: "Checked against installed package certificate before session commit.",
+                                        } ?: "When enabled, the installer compares the package with an installed app.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -664,15 +668,10 @@ fun AppDetailScreen(
                                     )
                                 }
                             } else {
-                                items(3) { idx ->
-                                    PreviewMockScreenshotCard(
-                                        appName = detail.name,
-                                        caption = when (idx) {
-                                            0 -> "Material You Interface"
-                                            1 -> "Fast & Verified Sync"
-                                            else -> "Adaptive Android 16 UI"
-                                        }
-                                    )
+                                item {
+                                    Text("No screenshots available.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -807,7 +806,7 @@ fun AppDetailScreen(
                             ) {
                                 InfoKeyValueRow("Package Name", detail.packageName)
                                 InfoKeyValueRow("Minimum SDK", "${detail.minAndroidLabel} (API ${detail.minSdkInt})")
-                                InfoKeyValueRow("Target SDK", "Android 16 (API ${detail.targetSdkInt})")
+                                InfoKeyValueRow("Target SDK", if (detail.targetSdkInt > 0) "API ${detail.targetSdkInt}" else "Unknown")
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 detail.permissions.forEach { perm ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -932,6 +931,7 @@ private fun PrimaryActionSection(
     detail: AppDetail,
     installed: InstalledApp?,
     activeDownload: DownloadTask?,
+    hasCompatibleVariant: Boolean,
     onPrimaryInstallOrUpdate: () -> Unit,
     onVerifyInWebView: () -> Unit,
     onPickVariants: () -> Unit,
@@ -951,7 +951,7 @@ private fun PrimaryActionSection(
                 Text("Verify Page & Auto-Download")
             }
             Text(
-                text = "Upstream requested human page verification. Complete once in the in-app view and MirrorStore will download & install automatically.",
+                text = "Upstream requested human page verification. Complete any requested steps in the in-app view. Android may still ask you to confirm installation.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1051,6 +1051,7 @@ private fun PrimaryActionSection(
         } else {
             Button(
                 onClick = onPrimaryInstallOrUpdate,
+                enabled = hasCompatibleVariant,
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = 48.dp),
@@ -1072,6 +1073,11 @@ private fun PrimaryActionSection(
                 Text("Variants")
             }
         }
+    }
+    if (!hasCompatibleVariant && !isInstalled) {
+        Text("No compatible variant is available. Check the release or try again later.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

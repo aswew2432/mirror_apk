@@ -5,7 +5,6 @@ import com.mirrorstore.app.core.network.InteractiveVerificationRequiredException
 import com.mirrorstore.app.core.network.RobotsTxtPolicy
 import com.mirrorstore.app.data.local.dao.PageCacheDao
 import com.mirrorstore.app.data.local.entity.PageCacheEntity
-import com.mirrorstore.app.data.source.catalog.FallbackSeedCatalog
 import com.mirrorstore.app.domain.model.ApkVariant
 import com.mirrorstore.app.domain.model.AppDetail
 import com.mirrorstore.app.domain.model.AppSummary
@@ -60,15 +59,15 @@ class ApkMirrorSource @Inject constructor(
         section: StoreSection,
         forceRefresh: Boolean
     ): Result<StoreFeed> = withContext(Dispatchers.IO) {
-        val cacheKey = "feed:${contentType.name}:${section.name}"
+        val cacheKey = "real-v2:feed:${contentType.name}:${section.name}"
         if (!forceRefresh) {
             readCache<List<AppSummary>>(cacheKey)?.let { cachedList ->
                 if (cachedList.isNotEmpty()) {
                     return@withContext Result.success(
                         StoreFeed(
                             trending = cachedList,
-                            recentlyUpdated = cachedList.reversed(),
-                            topFree = cachedList.sortedByDescending { it.rating }
+                            recentlyUpdated = cachedList,
+                            topFree = cachedList
                         )
                     )
                 }
@@ -85,20 +84,21 @@ class ApkMirrorSource @Inject constructor(
             parser.parseAppList(html, baseUrl)
         }
 
-        val items = liveResult.getOrNull()?.takeIf { it.isNotEmpty() }
-        if (items != null) {
-            writeCache(cacheKey, items, ttlMs = CACHE_TTL_FEED_MS)
-            Result.success(
-                StoreFeed(
-                    trending = items.take(12),
-                    recentlyUpdated = items.drop(4).ifEmpty { items },
-                    topFree = items.sortedByDescending { it.rating }
-                )
-            )
-        } else {
-            // Graceful fallback to curated APKMirror catalog when offline or rate-challenged
-            Result.success(FallbackSeedCatalog.feedFor(contentType))
-        }
+        liveResult.fold(
+            onSuccess = { items ->
+                if (items.isEmpty()) {
+                    Result.failure(IOException("APKMirror returned no recognizable releases. The page may have changed or require interaction."))
+                } else {
+                    writeCache(cacheKey, items, ttlMs = CACHE_TTL_FEED_MS)
+                    Result.success(StoreFeed(
+                        trending = items.take(12),
+                        recentlyUpdated = items,
+                        topFree = items
+                    ))
+                }
+            },
+            onFailure = { Result.failure(it) }
+        )
     }
 
     override suspend fun searchApps(
@@ -108,7 +108,7 @@ class ApkMirrorSource @Inject constructor(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return@withContext Result.success(emptyList())
 
-        val cacheKey = "search:${trimmed.lowercase()}:$page"
+        val cacheKey = "real-v2:search:${trimmed.lowercase()}:$page"
         readCache<List<AppSummary>>(cacheKey)?.let { cached ->
             return@withContext Result.success(cached)
         }
@@ -116,75 +116,44 @@ class ApkMirrorSource @Inject constructor(
         val encoded = URLEncoder.encode(trimmed, Charsets.UTF_8.name())
         val searchUrl = "$baseUrl/?post_type=app_release&searchtype=apk&page=$page&s=$encoded"
 
-        val liveItems = runCatching {
+        runCatching {
             val html = fetchHtml(searchUrl)
-            parser.parseAppList(html, baseUrl)
-        }.getOrNull()
-
-        if (!liveItems.isNullOrEmpty()) {
-            writeCache(cacheKey, liveItems, ttlMs = CACHE_TTL_SEARCH_MS)
-            return@withContext Result.success(liveItems)
+            parser.parseAppList(html, baseUrl).also { items ->
+                if (items.isNotEmpty()) writeCache(cacheKey, items, ttlMs = CACHE_TTL_SEARCH_MS)
+            }
         }
-
-        // Local catalog match if offline or upstream blocks automated query
-        val allSeed = FallbackSeedCatalog.apps + FallbackSeedCatalog.games
-        val matched = allSeed.filter {
-            it.name.contains(trimmed, ignoreCase = true) ||
-                it.packageName.contains(trimmed, ignoreCase = true) ||
-                it.developer.contains(trimmed, ignoreCase = true) ||
-                it.category.contains(trimmed, ignoreCase = true)
-        }
-        Result.success(matched)
     }
 
     override suspend fun getAppDetail(
         appPageUrl: String,
         fallbackSummary: AppSummary?
     ): Result<AppDetail> = withContext(Dispatchers.IO) {
-        val cacheKey = "detail:$appPageUrl"
+        val cacheKey = "real-v2:detail:$appPageUrl"
         readCache<AppDetail>(cacheKey)?.let { cached ->
             return@withContext Result.success(cached)
         }
 
-        val liveDetail = runCatching {
+        runCatching {
             val html = fetchHtml(appPageUrl)
-            parser.parseAppDetail(html, appPageUrl, fallbackSummary)
-        }.getOrNull()
-
-        if (liveDetail != null) {
-            writeCache(cacheKey, liveDetail, ttlMs = CACHE_TTL_DETAIL_MS)
-            return@withContext Result.success(liveDetail)
-        }
-
-        val seedMatch = (FallbackSeedCatalog.apps + FallbackSeedCatalog.games)
-            .firstOrNull { it.pageUrl == appPageUrl || it.packageName == fallbackSummary?.packageName }
-            ?: fallbackSummary
-
-        if (seedMatch != null) {
-            Result.success(FallbackSeedCatalog.buildDetailFor(seedMatch))
-        } else {
-            Result.failure(IOException("Unable to load application details from $appPageUrl"))
+            parser.parseAppDetail(html, appPageUrl, fallbackSummary).also { detail ->
+                writeCache(cacheKey, detail, ttlMs = CACHE_TTL_DETAIL_MS)
+            }
         }
     }
 
     override suspend fun getVersionVariants(
         versionPageUrl: String
     ): Result<List<ApkVariant>> = withContext(Dispatchers.IO) {
-        val cacheKey = "variants:$versionPageUrl"
+        val cacheKey = "real-v2:variants:$versionPageUrl"
         readCache<List<ApkVariant>>(cacheKey)?.let { cached ->
             if (cached.isNotEmpty()) return@withContext Result.success(cached)
         }
 
-        val parsed = runCatching {
+        runCatching {
             val html = fetchHtml(versionPageUrl)
-            parser.parseVersionVariants(html, versionPageUrl)
-        }.getOrNull()
-
-        if (!parsed.isNullOrEmpty()) {
-            writeCache(cacheKey, parsed, ttlMs = CACHE_TTL_DETAIL_MS)
-            Result.success(parsed)
-        } else {
-            Result.success(FallbackSeedCatalog.buildVariants(versionPageUrl, "Latest"))
+            parser.parseVersionVariants(html, versionPageUrl).also { variants ->
+                if (variants.isNotEmpty()) writeCache(cacheKey, variants, ttlMs = CACHE_TTL_DETAIL_MS)
+            }
         }
     }
 
@@ -256,16 +225,18 @@ class ApkMirrorSource @Inject constructor(
         includeBetaAlpha: Boolean
     ): Result<AppVersion?> = withContext(Dispatchers.IO) {
         runCatching {
-            val results = searchApps(packageName.ifBlank { appName }).getOrNull().orEmpty()
-            val bestMatch = results.firstOrNull {
-                it.packageName.equals(packageName, ignoreCase = true) ||
-                    it.name.contains(appName, ignoreCase = true)
-            } ?: return@runCatching null
-
-            val detail = getAppDetail(bestMatch.pageUrl, bestMatch).getOrNull() ?: return@runCatching null
-            detail.versions.firstOrNull { version ->
-                includeBetaAlpha || !version.isBetaOrAlpha
+            if (packageName.isBlank()) return@runCatching null
+            // A name match alone is not enough to identify an installed Android package.
+            // Do not offer updates for similarly named applications from another publisher.
+            val results = searchApps(packageName).getOrThrow()
+            for (candidate in results.take(10)) {
+                val detail = getAppDetail(candidate.pageUrl, null).getOrNull() ?: continue
+                if (!detail.packageName.equals(packageName, ignoreCase = true)) continue
+                return@runCatching detail.versions.firstOrNull { version ->
+                    includeBetaAlpha || !version.isBetaOrAlpha
+                }
             }
+            null
         }
     }
 

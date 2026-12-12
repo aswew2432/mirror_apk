@@ -76,8 +76,8 @@ class ApkMirrorParser @Inject constructor() {
             iconUrl = iconUrl,
             versionName = parsedVersion.ifBlank { "Latest" },
             sizeLabel = sizeLabel,
-            rating = estimateRatingScore(cleanName),
-            downloadsCountLabel = extractDownloadsBadge(row.text()) ?: "1M+",
+            rating = 0f,
+            downloadsCountLabel = extractDownloadsBadge(row.text()) ?: "Unknown",
             category = if (isGame) "Games" else "Apps",
             isGame = isGame,
             pageUrl = href,
@@ -91,6 +91,9 @@ class ApkMirrorParser @Inject constructor() {
         fallback: AppSummary? = null
     ): AppDetail {
         val doc = Jsoup.parse(html, pageUrl)
+        require(doc.selectFirst("h1.marginZero, h1.app-title, #masthead h1") != null) {
+            "APKMirror did not return a recognizable app page. It may require interaction or have changed."
+        }
 
         val rawHeading = doc.selectFirst("h1.marginZero, h1.app-title, #masthead h1")?.text()?.trim()
             ?: fallback?.name
@@ -118,14 +121,14 @@ class ApkMirrorParser @Inject constructor() {
             .text()
             .trim()
             .ifBlank {
-                "$cleanName by $developer — verified package distributed via APKMirror with cryptographic signature validation."
+                "No description available."
             }
 
         val whatsNew = doc.select(".whatsnew, #whatsnew, .changelog")
             .text()
             .trim()
             .ifBlank {
-                "Bug fixes, stability improvements, and Android compatibility updates."
+                "No release notes available."
             }
 
         val screenshots = doc.select(".screenshots img, .gallery img, a[data-fancybox] img")
@@ -139,13 +142,6 @@ class ApkMirrorParser @Inject constructor() {
             .map { it.text().trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .ifEmpty {
-                listOf(
-                    "android.permission.INTERNET",
-                    "android.permission.ACCESS_NETWORK_STATE",
-                    "android.permission.POST_NOTIFICATIONS"
-                )
-            }
 
         val certSha256 = extractSha256Certificate(doc.text())
         val versions = parseVersionHistoryFromDoc(doc, pageUrl)
@@ -187,14 +183,14 @@ class ApkMirrorParser @Inject constructor() {
             iconUrl = iconUrl,
             latestVersionName = latest.versionName,
             latestVersionCode = firstVariant?.versionCode ?: latest.versionCode,
-            sizeLabel = firstVariant?.sizeLabel ?: fallback?.sizeLabel ?: "42.5 MB",
-            rating = fallback?.rating ?: estimateRatingScore(cleanName),
-            ratingCountLabel = "18K verified checks",
-            downloadsLabel = fallback?.downloadsCountLabel ?: "5M+",
+            sizeLabel = firstVariant?.sizeLabel ?: fallback?.sizeLabel ?: "Unknown",
+            rating = fallback?.rating ?: 0f,
+            ratingCountLabel = "Rating unavailable",
+            downloadsLabel = fallback?.downloadsCountLabel ?: "Unknown",
             category = fallback?.category ?: "Apps",
             minAndroidLabel = firstVariant?.minAndroidLabel ?: latest.minAndroidLabel,
             minSdkInt = firstVariant?.minSdkInt ?: parseAndroidMinSdk(latest.minAndroidLabel),
-            targetSdkInt = 36,
+            targetSdkInt = 0,
             description = description,
             whatsNew = whatsNew,
             screenshots = screenshots,
@@ -298,8 +294,9 @@ class ApkMirrorParser @Inject constructor() {
                 ?.takeIf { it.contains("dpi", ignoreCase = true) }
                 ?: extractDpiLabel(rowText)
 
-            val sizeLabel = extractSizeLabel(rowText) ?: "40 MB"
-            val sizeBytes = parseSizeToBytes(sizeLabel)
+            val sizeLabel = extractSizeLabel(rowText) ?: "Unknown"
+            // Display sizes are rounded; never treat them as an exact byte count for verification.
+            val sizeBytes = 0L
             val versionCode = extractVersionCode(variantAnchor.text() + " " + rowText)
             val versionName = fallbackVersionName.ifBlank {
                 splitNameAndVersion(variantAnchor.text()).second.ifBlank { "Latest" }
@@ -505,7 +502,7 @@ class ApkMirrorParser @Inject constructor() {
     private fun extractArchitecture(text: String): String {
         val archRegex = Regex("""(arm64-v8a|armeabi-v7a|x86_64|x86|universal|noarch)""", RegexOption.IGNORE_CASE)
         val matches = archRegex.findAll(text).map { it.value.lowercase() }.distinct().toList()
-        return if (matches.isNotEmpty()) matches.joinToString(" + ") else "universal"
+        return if (matches.isNotEmpty()) matches.joinToString(" + ") else "unknown"
     }
 
     private fun extractDpiLabel(text: String): String {
@@ -523,24 +520,12 @@ class ApkMirrorParser @Inject constructor() {
             .find(text)?.groupValues?.get(1)
     }
 
-    private fun parseSizeToBytes(sizeLabel: String): Long {
-        val match = Regex("""(\d+(?:\.\d+)?)\s*(KB|MB|GB)""", RegexOption.IGNORE_CASE)
-            .find(sizeLabel) ?: return 0L
-        val number = match.groupValues[1].toDoubleOrNull() ?: return 0L
-        return when (match.groupValues[2].uppercase()) {
-            "GB" -> (number * 1024 * 1024 * 1024).toLong()
-            "MB" -> (number * 1024 * 1024).toLong()
-            "KB" -> (number * 1024).toLong()
-            else -> 0L
-        }
-    }
-
     private fun extractVersionCode(text: String): Long {
         // APKMirror frequently shows version code in parentheses or as 7-10 digit build code
         return Regex("""\((\d{4,11})\)""").find(text)?.groupValues?.get(1)?.toLongOrNull()
             ?: Regex("""versionCode[:\s]+(\d+)""", RegexOption.IGNORE_CASE)
                 .find(text)?.groupValues?.get(1)?.toLongOrNull()
-            ?: 100L
+            ?: 0L
     }
 
     private fun extractDownloadsBadge(text: String): String? {
@@ -566,11 +551,6 @@ class ApkMirrorParser @Inject constructor() {
     private fun isBetaOrAlphaLabel(text: String): Boolean {
         val lower = text.lowercase()
         return lower.contains("beta") || lower.contains("alpha") || lower.contains("canary")
-    }
-
-    private fun estimateRatingScore(seed: String): Float {
-        val hash = kotlin.math.abs(seed.hashCode())
-        return 4.1f + ((hash % 8) * 0.1f)
     }
 
     companion object {
