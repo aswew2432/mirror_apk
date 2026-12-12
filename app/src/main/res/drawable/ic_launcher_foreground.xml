@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Shopping bag / Play-inspired prism icon -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,38C34,33.58 37.58,30 42,30H66C70.42,30 74,33.58 74,38V72C74,76.42 70.42,80 66,80H42C37.58,80 34,76.42 34,72V38Z" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M47,45L64,55L47,65V45Z" />
+    <path
+        android:fillColor="#A8C7FA"
+        android:pathData="M45,30C45,25.03 49.03,21 54,21C58.97,21 63,25.03 63,30H59C59,27.24 56.76,25 54,25C51.24,25 49,27.24 49,30H45Z" />
+</vector>

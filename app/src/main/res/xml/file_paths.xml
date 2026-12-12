@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Internal app-private APK download staging directory -->
+    <files-path
+        name="internal_apks"
+        path="apks/" />
+
+    <!-- Cache staging directory for split-APK / APKM extraction -->
+    <cache-path
+        name="cache_apks"
+        path="apks/" />
+
+    <!-- Scoped external files directory (no storage permission required on Android 8+) -->
+    <external-files-path
+        name="external_apks"
+        path="Downloads/" />
+
+    <!-- Public Downloads folder when selected on legacy Android 8–9 -->
+    <external-path
+        name="public_downloads"
+        path="Download/MirrorStore/" />
+</paths>

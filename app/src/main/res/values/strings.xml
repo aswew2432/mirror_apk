@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MirrorStore</string>
+
+    <!-- Bottom / Rail Navigation -->
+    <string name="nav_apps">Apps</string>
+    <string name="nav_games">Games</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Top Search Bar & Home -->
+    <string name="search_hint">Search apps &amp; games on APKMirror</string>
+    <string name="cd_profile_settings">Open Settings and Account Preferences</string>
+    <string name="chip_for_you">For you</string>
+    <string name="chip_top_charts">Top charts</string>
+    <string name="chip_categories">Categories</string>
+    <string name="chip_new">New</string>
+    <string name="section_trending">Latest uploads</string>
+    <string name="section_recently_updated">Recently updated</string>
+    <string name="section_top_free">More releases</string>
+    <string name="section_recommended_games">Featured games</string>
+
+    <!-- App Detail -->
+    <string name="action_install">Install</string>
+    <string name="action_update">Update</string>
+    <string name="action_open">Open</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_uninstall">Uninstall</string>
+    <string name="detail_screenshots">Screenshots</string>
+    <string name="detail_about_app">About this app</string>
+    <string name="detail_whats_new">What\'s new</string>
+    <string name="detail_version_history">Version history</string>
+    <string name="detail_pick_older_version">Select a specific version or variant</string>
+    <string name="detail_permissions_info">Permissions &amp; app info</string>
+    <string name="detail_signature_verified">SHA-256 &amp; APK signature verified</string>
+    <string name="detail_signature_mismatch_title">Signature mismatch warning</string>
+    <string name="detail_signature_mismatch_body">The downloaded APK signing certificate differs from the currently installed app. Installing will fail unless you uninstall the existing app first, or could indicate a modified package.</string>
+
+    <!-- Onboarding & Disclaimer -->
+    <string name="onboarding_title">Welcome to MirrorStore</string>
+    <string name="onboarding_subtitle">A clean, Material You client for discovering, verifying, and installing Android packages.</string>
+    <string name="onboarding_disclaimer_title">Third-Party Content Disclaimer</string>
+    <string name="onboarding_disclaimer_body">MirrorStore is an independent open-source client and is not affiliated with Google LLC or APKMirror / Illogical Robot LLC. All application packages and metadata are fetched from third-party repositories (such as APKMirror). MirrorStore verifies cryptographic SHA-256 hashes and signing certificates against installed apps before installation, but you are responsible for trusting the packages you install.</string>
+    <string name="onboarding_accept">Accept &amp; Continue</string>
+
+    <!-- Library -->
+    <string name="library_tab_updates">Updates</string>
+    <string name="library_tab_downloads">Downloads</string>
+    <string name="library_tab_installed">Installed</string>
+    <string name="library_tab_favorites">Favorites</string>
+    <string name="library_check_updates">Check for updates</string>
+    <string name="library_update_all">Update all</string>
+    <string name="library_no_updates">All installed apps are up to date</string>
+    <string name="library_no_downloads">No active or completed downloads</string>
+
+    <!-- Permissions & Installer -->
+    <string name="perm_install_unknown_title">Allow App Installations</string>
+    <string name="perm_install_unknown_body">Android requires granting \"Install unknown apps\" permission to MirrorStore so PackageInstaller can install APK and APKM split bundles.</string>
+    <string name="perm_open_settings">Open Settings</string>
+    <string name="install_status_success">Installed %1$s successfully</string>
+    <string name="install_error_incompatible">Incompatible with this device\'s CPU architecture (%1$s) or Android version.</string>
+    <string name="install_error_signature">Signature conflict: installed version is signed with a different key.</string>
+    <string name="install_error_storage">Insufficient storage space on device to extract and install package.</string>
+    <string name="install_error_parse">Corrupted or invalid APK/APKM archive.</string>
+    <string name="install_error_aborted">Installation cancelled by user.</string>
+
+    <!-- Settings Categories -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_group_appearance">Appearance</string>
+    <string name="settings_group_downloads">Downloads</string>
+    <string name="settings_group_installer">Installer</string>
+    <string name="settings_group_updates">Updates</string>
+    <string name="settings_group_source">Source &amp; Cache</string>
+    <string name="settings_group_privacy">Privacy &amp; Security</string>
+    <string name="settings_group_about">About</string>
+
+    <!-- Empty & Error states -->
+    <string name="error_generic_title">Couldn\'t load content</string>
+    <string name="error_rate_limited">Rate limit active to respect server limits. Retrying shortly…</string>
+    <string name="empty_search_title">No matching apps found</string>
+    <string name="empty_search_subtitle">Try searching by package name, developer, or app title.</string>
+</resources>

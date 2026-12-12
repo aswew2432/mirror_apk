@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MirrorStore</string>
+    <string name="nav_apps">التطبيقات</string>
+    <string name="nav_games">الألعاب</string>
+    <string name="nav_search">بحث</string>
+    <string name="nav_library">المكتبة</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="search_hint">ابحث عن التطبيقات والألعاب في APKMirror</string>
+    <string name="action_install">تثبيت</string>
+    <string name="action_update">تحديث</string>
+    <string name="action_open">فتح</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="settings_title">الإعدادات</string>
+</resources>

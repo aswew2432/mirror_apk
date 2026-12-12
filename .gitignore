@@ -1,0 +1,25 @@
+# MirrorStore — .gitignore
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+
+# Module build directories
+**/build/
+**/out/
+
+# Keystore files (do not commit production signing keys)
+*.jks
+*.keystore
+
+# Node / Python tooling artifacts
+node_modules/
+.venv/
+__pycache__/
+*.pyc
